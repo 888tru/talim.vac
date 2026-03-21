@@ -206,13 +206,10 @@ async def fetch_new_telegram_vacancies() -> list[dict]:
 
     # Логин один раз (на первом запуске)
     if not await client.is_user_authorized():
-        await client.send_code_request(TG_PHONE)
-        code = input("Telegram code: ").strip()
-        try:
-            await client.sign_in(TG_PHONE, code)
-        except SessionPasswordNeededError:
-            pwd = input("2FA password: ").strip()
-            await client.sign_in(password=pwd)
+        # Не блокируемся интерактивным вводом в фоне.
+        print("Telegram session is not authorized. Run test_tg_login.py interactively to sign in.")
+        await client.disconnect()
+        return []
 
     all_vacancies: list[dict] = []
 

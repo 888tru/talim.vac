@@ -1,6 +1,6 @@
 import os
-import time
 import csv
+import asyncio
 import requests
 from bs4 import BeautifulSoup
 
@@ -101,6 +101,13 @@ def _parse_detail_page(html: str, link: str) -> dict:
     }
 
 
+async def _get_async(session: requests.Session, url: str):
+    """
+    Обёртка для requests в треде, чтобы не блокировать event loop.
+    """
+    return await asyncio.to_thread(session.get, url, timeout=TIMEOUT)
+
+
 def _pick(row: dict, *keys: str) -> str:
     for key in keys:
         val = row.get(key)
@@ -166,7 +173,7 @@ async def fetch_new_astanahub_vacancies() -> list[dict]:
         for page in range(1, MAX_PAGES + 1):
             url = BASE_URL if page == 1 else f"{BASE_URL}?page={page}"
             try:
-                r = s.get(url, timeout=TIMEOUT)
+                r = await _get_async(s, url)
                 r.raise_for_status()
             except requests.RequestException as e:
                 print(f"[astanahub] list page error ({url}): {e}")
@@ -187,7 +194,7 @@ async def fetch_new_astanahub_vacancies() -> list[dict]:
                     break
 
                 try:
-                    rd = s.get(c["link"], timeout=TIMEOUT)
+                    rd = await _get_async(s, c["link"])
                     rd.raise_for_status()
                 except requests.RequestException as e:
                     print(f"[astanahub] detail error ({c['link']}): {e}")
@@ -209,7 +216,7 @@ async def fetch_new_astanahub_vacancies() -> list[dict]:
                     "original_date": "",
                 })
 
-                time.sleep(DETAIL_DELAY_SEC)
+                await asyncio.sleep(DETAIL_DELAY_SEC)
 
             if stop:
                 break

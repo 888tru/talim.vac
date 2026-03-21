@@ -22,15 +22,20 @@ def is_admin(user_id: int) -> bool:
 
 async def auto_pipeline(app):
     while True:
-        tg = await fetch_new_telegram_vacancies()
-        if tg:
-            await insert_raw_many(tg)
-        ah = await fetch_new_astanahub_vacancies()
-        if ah:
-            await insert_raw_many(ah)
+        try:
+            tg = await fetch_new_telegram_vacancies()
+            if tg:
+                await insert_raw_many(tg)
 
-        await process_raw_batch(limit=2000)
-        await send_vacancies(app.bot, count=10)
+            ah = await fetch_new_astanahub_vacancies()
+            if ah:
+                await insert_raw_many(ah)
+
+            await process_raw_batch(limit=2000)
+            await send_vacancies(app.bot, count=10)
+        except Exception as e:
+            # keep the loop alive; log the failure
+            print(f"[auto_pipeline] error: {e}")
 
         await asyncio.sleep(120)
 
@@ -219,6 +224,8 @@ async def checkchannel_command(update: Update, context: ContextTypes.DEFAULT_TYP
 async def on_startup(app):
     # создаём таблицы при старте
     await create_tables()
+    # запускаем фоновый сбор/очистку/рассылку
+    app.create_task(auto_pipeline(app))
 
 
 def main():
